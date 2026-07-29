@@ -1,0 +1,645 @@
+pcall(function()
+	UI.RemoveTab("Customizer")
+	UI.RemoveTab("Master Controls")
+	UI.RemoveTab("Combat & Recoil")
+	UI.RemoveTab("Speeds & Visuals")
+end)
+
+pcall(function() 
+	setrobloxinput(true) 
+end)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local UserInputService = pcall(function() return game:GetService("UserInputService") end) and game:GetService("UserInputService") or nil
+local LocalPlayer = Players.LocalPlayer
+
+local function MatchaWorldToScreen(pos)
+	if typeof(WorldToScreen) == "function" then
+		local ok, sp, onScreen = pcall(WorldToScreen, pos)
+		if ok and sp then
+			return sp, onScreen
+		end
+	end
+	local cam = Workspace.CurrentCamera or Workspace:FindFirstChildOfClass("Camera")
+	if cam then
+		local ok, sp, onScreen = pcall(function()
+			return cam:WorldToViewportPoint(pos)
+		end)
+		if ok and sp then
+			return sp, onScreen
+		end
+	end
+	return Vector3.zero, false
+end
+
+local defaultValues = {
+	auto_patch = false,
+	recoil_v = 0.01,
+	recoil_h = 0.01,
+	muzzle_flip = 0.01,
+	aim_speed = 0.01,
+	sway_val = 0,
+	scatter_val = 1500,
+	aim_scatter_mult = 1,
+	waittime_val = 0.01,
+	force_auto = true,
+	disable_pump = true,
+	fast_shotgun_reload = true,
+	piercing = true,
+	reload_speed = 0.001,
+	pellet_count = 30,
+	bullet_speed = 100000,
+	mult_head = 5,
+	mult_torso = 5,
+	mult_leg = 5,
+	weightless = false,
+	drawing_trails = true
+}
+
+local ids = {
+	"auto_patch", "recoil_v", "recoil_h", "muzzle_flip", "aim_speed", "sway_val",
+	"scatter_val", "aim_scatter_mult", "waittime_val", "force_auto", "disable_pump",
+	"fast_shotgun_reload", "piercing", "reload_speed", "pellet_count", "bullet_speed",
+	"mult_head", "mult_torso", "mult_leg", "weightless", "drawing_trails"
+}
+
+local function SaveConfig()
+	local data = {}
+	for _, id in ipairs(ids) do
+		pcall(function()
+			data[id] = UI.GetValue(id)
+		end)
+	end
+	pcall(function()
+		writefile("MatchaWeaponMod.json", game:GetService("HttpService"):JSONEncode(data))
+	end)
+end
+
+local function LoadConfig()
+	pcall(function()
+		if isfile("MatchaWeaponMod.json") then
+			local data = game:GetService("HttpService"):JSONDecode(readfile("MatchaWeaponMod.json"))
+			for id, val in pairs(data) do
+				pcall(function()
+					UI.SetValue(id, val)
+				end)
+			end
+		end
+	end)
+end
+
+local RunMemoryPatch
+
+local function applyWeightless()
+	if not UI.GetValue("weightless") then return end
+	local function check(item)
+		if item:IsA("Tool") then
+			for _, desc in ipairs(item:GetDescendants()) do
+				if desc:IsA("NumberValue") and desc.Name == "Weight" then
+					pcall(function()
+						desc.Value = 0.01
+					end)
+				end
+			end
+		end
+	end
+	pcall(function()
+		for _, item in ipairs(LocalPlayer.Backpack:GetChildren()) do
+			check(item)
+		end
+		local char = LocalPlayer.Character
+		if char then
+			for _, item in ipairs(char:GetChildren()) do
+				check(item)
+			end
+		end
+	end)
+end
+
+UI.AddTab("Customizer", function(tab)
+	local patchSec = tab:Section("Patcher Controls", "Left")
+	patchSec:Toggle("auto_patch", "Auto-Patch on Equip", false)
+	patchSec:Button("⚡ Force Apply Modifications", function()
+		RunMemoryPatch()
+	end)
+	patchSec:Button("🔄 Reset All to Default", function()
+		for id, defVal in pairs(defaultValues) do
+			pcall(function() UI.SetValue(id, defVal) end)
+		end
+		RunMemoryPatch()
+	end)
+
+	local profileSec = tab:Section("Configurations", "Left")
+	profileSec:Button("💾 Save Configuration", function()
+		SaveConfig()
+	end)
+	profileSec:Button("📂 Load Configuration", function()
+		LoadConfig()
+	end)
+
+	local recoilSec = tab:Section("Recoil & Handling", "Left")
+	recoilSec:SliderFloat("recoil_v", "Vertical Recoil", 0.0, 2.0, 0.01)
+	recoilSec:SliderFloat("recoil_h", "Horizontal Recoil", 0.0, 2.0, 0.01)
+	recoilSec:SliderFloat("muzzle_flip", "Muzzle Flip (Shotguns)", 0.0, 1.0, 0.01)
+	recoilSec:SliderFloat("aim_speed", "Aim Speed (Transition Delay)", 0.01, 1.0, 0.01)
+	recoilSec:SliderFloat("sway_val", "Weapon/Aim Sway Intensity", 0.0, 5.0, 0.0)
+
+	local speedSec = tab:Section("Reload Delays", "Left")
+	speedSec:SliderFloat("reload_speed", "Reload Speed (Seconds)", 0.001, 8.0, 0.001)
+
+	local accuracySec = tab:Section("Accuracy & Fire Settings", "Right")
+	accuracySec:SliderInt("scatter_val", "Accuracy (Scatter Value)", 1, 1500, 1500)
+	accuracySec:SliderInt("aim_scatter_mult", "ADS Accuracy Multiplier", 1, 10, 1)
+	accuracySec:SliderFloat("waittime_val", "Fire Rate (Wait Time)", 0.01, 1.0, 0.01)
+	accuracySec:Toggle("force_auto", "Force Fully Automatic", true)
+	accuracySec:Toggle("disable_pump", "Disable Bolt / Pump Action", true)
+	accuracySec:Toggle("fast_shotgun_reload", "Mag-style Shotgun Reload (Instant)", true)
+	accuracySec:Toggle("piercing", "shoots through armor", true)
+
+	local bulletSec = tab:Section("Bullet Configuration", "Right")
+	bulletSec:SliderInt("pellet_count", "Shotgun Pellets", 1, 50, 30)
+	bulletSec:SliderInt("bullet_speed", "Bullet Velocity / Distance", 100, 100000, 100000)
+	bulletSec:Toggle("bullet_color_on", "Bullets & Trails Color", true)
+	bulletSec:ColorPicker("bullet_color", 1, 0, 0, 1)
+	bulletSec:Toggle("drawing_trails", "Client Bullet Tracers", true)
+
+	local damageSec = tab:Section("Damage Multipliers", "Right")
+	damageSec:SliderInt("mult_head", "Headshot Multiplier", 1, 50, 5)
+	damageSec:SliderInt("mult_torso", "Bodyshot Multiplier", 1, 50, 5)
+	damageSec:SliderInt("mult_leg", "Legshot Multiplier", 1, 50, 5)
+
+	local audioSec = tab:Section("Audio & Misc", "Right")
+	audioSec:Toggle("weightless", "weightless", false)
+end)
+
+local keysToScan = {
+	"ReloadSpeed", "ReloadSpeed2",
+	"GunRecoil", "GunRecoilX", "AimSpeed", "BulletSpeed", "BulletSpeedMin",
+	"BulletColor", "BulletTrailColor", "scatter", "AimScatterMultiplyer", "waittime",
+	"auto", "Projectiles", "BoltAction", "BoltOnEmpty", "ChamberOnEmpty", "BoltWhileAiming",
+	"MuzzleFlip", "HeadMultiplier", "TorsoMultiplier", "LegMultiplier", "ShotgunReload",
+	"Sway", "AimSway", "CameraSway", "Piercing", "Penetration"
+}
+
+local lastColor3 = nil
+local bulletColorValue = Color3.new(1, 0, 0)
+
+local function UpdateBulletColor(color3)
+	pcall(function()
+		local temp = Instance.new("Part")
+		temp.Color = color3
+		if temp.BrickColor then
+			bulletColorValue = temp.BrickColor
+		end
+		pcall(function() temp:Destroy() end)
+	end)
+end
+
+RunMemoryPatch = function()
+	local waitVal = UI.GetValue("waittime_val") or 0.01
+	local pelletsVal = UI.GetValue("pellet_count") or 30
+	local recoilV = UI.GetValue("recoil_v") or 0.01
+	local recoilH = UI.GetValue("recoil_h") or 0.01
+	local muzzleFlip = UI.GetValue("muzzle_flip") or 0.01
+	local aimSpeed = UI.GetValue("aim_speed") or 0.01
+	local swayVal = UI.GetValue("sway_val") or 0
+	
+	local scatterVal = UI.GetValue("scatter_val") or 1500
+	local aimScatter = UI.GetValue("aim_scatter_mult") or 1
+	local forceAuto = UI.GetValue("force_auto")
+	if forceAuto == nil then forceAuto = true end
+	local disableBolt = UI.GetValue("disable_pump")
+	if disableBolt == nil then disableBolt = true end
+	local fastShotgun = UI.GetValue("fast_shotgun_reload")
+	if fastShotgun == nil then fastShotgun = true end
+	local piercingVal = UI.GetValue("piercing")
+	if piercingVal == nil then piercingVal = true end
+	
+	local reloadSpeedVal = UI.GetValue("reload_speed") or 0.001
+	local bSpeed = UI.GetValue("bullet_speed") or 100000
+	
+	local currentColor = Color3.fromRGB(255, 0, 0)
+	pcall(function()
+		local col = UI.GetValue("bullet_color")
+		if typeof(col) == "Color3" then
+			currentColor = col
+		elseif type(col) == "table" then
+			currentColor = Color3.new(col[1] or col.r or 1, col[2] or col.g or 0, col[3] or col.b or 0)
+		end
+	end)
+	
+	local headMult = UI.GetValue("mult_head") or 5
+	local torsoMult = UI.GetValue("mult_torso") or 5
+	local legMult = UI.GetValue("mult_leg") or 5
+
+	local cache = getgc(keysToScan)
+	
+	local function patch(keyName, filterFn, newValue)
+		local matched = {}
+		for _, entry in ipairs(cache) do
+			if entry.key == keyName and filterFn(entry.value) then
+				table.insert(matched, entry)
+			end
+		end
+		if #matched > 0 then
+			pcall(function() applygc(matched, keyName, newValue) end)
+		end
+	end
+
+	patch("GunRecoil", function() return true end, recoilV)
+	patch("GunRecoilX", function() return true end, recoilH)
+	patch("MuzzleFlip", function() return true end, muzzleFlip)
+	patch("AimSpeed", function() return true end, aimSpeed)
+
+	patch("scatter", function() return true end, scatterVal)
+	patch("AimScatterMultiplyer", function() return true end, aimScatter)
+
+	patch("Sway", function() return true end, swayVal)
+	patch("AimSway", function() return true end, swayVal)
+	patch("CameraSway", function() return true end, swayVal)
+
+	patch("ReloadSpeed", function() return true end, reloadSpeedVal)
+	patch("ReloadSpeed2", function() return true end, reloadSpeedVal)
+
+	patch("BulletSpeed", function() return true end, bSpeed)
+	patch("BulletSpeedMin", function() return true end, bSpeed)
+	patch("waittime", function() return true end, waitVal)
+	
+	patch("auto", function() return true end, forceAuto)
+
+	patch("HeadMultiplier", function() return true end, headMult)
+	patch("TorsoMultiplier", function() return true end, torsoMult)
+	patch("LegMultiplier", function() return true end, legMult)
+
+	if currentColor ~= lastColor3 then
+		lastColor3 = currentColor
+		UpdateBulletColor(currentColor)
+	end
+	patch("BulletColor", function() return true end, bulletColorValue)
+	patch("BulletTrailColor", function() return true end, bulletColorValue)
+
+	patch("Projectiles", function(val) return type(val) == "number" and val > 1 end, pelletsVal)
+	
+	if disableBolt then
+		patch("BoltAction", function() return true end, false)
+		patch("BoltOnEmpty", function() return true end, false)
+		patch("ChamberOnEmpty", function() return true end, false)
+		patch("BoltWhileAiming", function() return true end, false)
+	end
+
+	if fastShotgun then
+		patch("ShotgunReload", function() return true end, false)
+	end
+
+	patch("Piercing", function() return true end, piercingVal)
+	patch("Penetration", function(val)
+		if type(val) == "number" then
+			return true
+		end
+		return true
+	end, piercingVal and 100 or 0)
+
+	pcall(applyWeightless)
+end
+
+local cfg = {
+	enabled = true,
+	trailType = "neon",
+	fadeTime = 3.0,
+	thickness = 2.5,
+	segments = 5
+}
+
+local activeTracers = {}
+local drawings = {}
+local lastFrameDrawCount = 0
+local lastAmmoValue = nil
+
+local function lerp(a, b, t) return a + (b - a) * t end
+
+local function getTracerColor()
+	local col = UI.GetValue("bullet_color")
+	if typeof(col) == "Color3" then
+		return col
+	elseif type(col) == "table" then
+		return Color3.new(col[1] or col.r or 1, col[2] or col.g or 0, col[3] or col.b or 0)
+	end
+	return Color3.fromRGB(255, 0, 64)
+end
+
+local function getClippedPoint(pOn, pOff)
+	local low = 0
+	local high = 1
+	local bestP = pOn
+	local bestSP = nil
+	
+	for i = 1, 5 do
+		local mid = (low + high) * 0.5
+		local p_mid = pOn:Lerp(pOff, mid)
+		local sp, onScreen = MatchaWorldToScreen(p_mid)
+		if onScreen then
+			bestP = p_mid
+			bestSP = sp
+			low = mid
+		else
+			high = mid
+		end
+	end
+	return bestSP or MatchaWorldToScreen(bestP)
+end
+
+local function gOC(idx)
+	if not drawings[idx] then
+		local ok, d = pcall(Drawing.new, "Line")
+		if ok and d then
+			drawings[idx] = d
+		else
+			return nil
+		end
+	end
+	return drawings[idx]
+end
+
+task.spawn(function()
+	for i = 1, 300 do
+		gOC(i)
+		if i % 15 == 0 then
+			task.wait()
+		end
+	end
+end)
+
+local function registerTracer(startPos, endPos)
+	table.insert(activeTracers, {
+		start = startPos,
+		target = endPos,
+		t = os.clock()
+	})
+end
+
+local function renderTracers()
+	local now = os.clock()
+	local drawIdx = 0
+
+	local active = UI.GetValue("drawing_trails")
+	if active == nil then active = true end
+
+	if not active then 
+		for idx = 1, lastFrameDrawCount do
+			local d = drawings[idx]
+			if d then d.Visible = false end
+		end
+		lastFrameDrawCount = 0
+		return 
+	end
+
+	local aliveTracers = {}
+	for tIdx = 1, #activeTracers do
+		local tracer = activeTracers[tIdx]
+		local age = now - tracer.t
+		local alpha = math.max(0, 1 - age / cfg.fadeTime)
+
+		if alpha > 0.01 then
+			table.insert(aliveTracers, tracer)
+
+			local numSegments = cfg.segments or 5
+			for sIdx = 1, numSegments do
+				local t1 = (sIdx - 1) / numSegments
+				local t2 = sIdx / numSegments
+
+				local p1 = tracer.start:Lerp(tracer.target, t1)
+				local p2 = tracer.start:Lerp(tracer.target, t2)
+
+				local sp1, onScreen1 = MatchaWorldToScreen(p1)
+				local sp2, onScreen2 = MatchaWorldToScreen(p2)
+
+				local drawSegment = false
+				local finalSP1, finalSP2
+
+				if onScreen1 and onScreen2 then
+					finalSP1 = Vector2.new(sp1.X, sp1.Y)
+					finalSP2 = Vector2.new(sp2.X, sp2.Y)
+					drawSegment = true
+				elseif onScreen1 and not onScreen2 then
+					local clippedSP2 = getClippedPoint(p1, p2)
+					if clippedSP2 then
+						finalSP1 = Vector2.new(sp1.X, sp1.Y)
+						finalSP2 = Vector2.new(clippedSP2.X, clippedSP2.Y)
+						drawSegment = true
+					end
+				elseif not onScreen1 and not onScreen2 then
+					local clippedSP1 = getClippedPoint(p2, p1)
+					if clippedSP1 then
+						finalSP1 = Vector2.new(clippedSP1.X, clippedSP1.Y)
+						finalSP2 = Vector2.new(sp2.X, sp2.Y)
+						drawSegment = true
+					end
+				else
+					local pMid = p1:Lerp(p2, 0.5)
+					local spMid, onScreenMid = MatchaWorldToScreen(pMid)
+					if onScreenMid then
+						local clippedSP1 = getClippedPoint(pMid, p1)
+						local clippedSP2 = getClippedPoint(pMid, p2)
+						if clippedSP1 and clippedSP2 then
+							finalSP1 = Vector2.new(clippedSP1.X, clippedSP1.Y)
+							finalSP2 = Vector2.new(clippedSP2.X, clippedSP2.Y)
+							drawSegment = true
+						end
+					end
+				end
+
+				if drawSegment then
+					local col = getTracerColor()
+					local thickness = cfg.thickness
+					local neonA = alpha * (0.85 + 0.15 * math.sin(now * 8 + tIdx * 0.5))
+
+					local neonLayers = {
+						{ cfg.thickness * 9,   neonA * 0.08 },
+						{ cfg.thickness * 4.5, neonA * 0.2  },
+						{ cfg.thickness * 1.8, neonA * 0.7  },
+						{ cfg.thickness * 0.7, neonA        },
+					}
+					for _, layer in ipairs(neonLayers) do
+						drawIdx = drawIdx + 1
+						local d = gOC(drawIdx)
+						if d then
+							d.From = finalSP1
+							d.To = finalSP2
+							d.Color = col
+							d.Thickness = layer[1]
+							d.Transparency = layer[2]
+							d.ZIndex = 5
+							d.Visible = true
+						end
+					end
+				end
+			end
+		end
+	end
+	
+	for idx = drawIdx + 1, lastFrameDrawCount do
+		local d = drawings[idx]
+		if d then
+			d.Visible = false
+		end
+	end
+	lastFrameDrawCount = drawIdx
+
+	activeTracers = aliveTracers
+end
+
+local function getOriginPart(character)
+	if not character then return nil end
+
+	local aimPart = character:FindFirstChild("Aim", true)
+	if aimPart and aimPart:IsA("BasePart") then
+		return aimPart
+	end
+
+	local cam = Workspace.CurrentCamera or Workspace:FindFirstChildOfClass("Camera")
+	if cam then
+		local viewmodel = cam:FindFirstChildOfClass("Model")
+		if viewmodel then
+			local vmAim = viewmodel:FindFirstChild("Aim", true)
+			if vmAim and vmAim:IsA("BasePart") then
+				return vmAim
+			end
+		end
+	end
+
+	local tool = character:FindFirstChildWhichIsA("Tool")
+	if tool then
+		local toolAim = tool:FindFirstChild("Aim", true)
+		if toolAim and toolAim:IsA("BasePart") then
+			return toolAim
+		end
+	end
+
+	return character:FindFirstChild("Head") or character.PrimaryPart
+end
+
+local function getMagCountLabel()
+	if not LocalPlayer then return nil end
+	local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+	if not playerGui then return nil end
+	
+	local hudMain = playerGui:FindFirstChild("HudMain")
+	local toolFrame = hudMain and hudMain:FindFirstChild("ToolFrame")
+	local ammoLabel = toolFrame and toolFrame:FindFirstChild("AmmoLabel")
+	if ammoLabel and ammoLabel:IsA("TextLabel") then
+		return ammoLabel
+	end
+
+	for _, screenGui in ipairs(playerGui:GetChildren()) do
+		if screenGui:IsA("ScreenGui") then
+			for _, desc in ipairs(screenGui:GetDescendants()) do
+				if desc:IsA("TextLabel") and (desc.Name == "AmmoLabel" or desc.Name:lower():find("ammo") or desc.Name:lower():find("mag")) then
+					return desc
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function triggerTracer()
+	local character = LocalPlayer and LocalPlayer.Character
+	local originPart = getOriginPart(character)
+	
+	if originPart then
+		local successPos, posVal = pcall(function() return originPart.Position end)
+		if not successPos or not posVal then return end
+		
+		local origin = posVal
+		local targetPosition = nil
+		
+		pcall(function()
+			local mouse = LocalPlayer:GetMouse()
+			if mouse and mouse.Hit then
+				targetPosition = mouse.Hit.Position
+			end
+		end)
+		
+		if not targetPosition then
+			local maxRange = 1000
+			local cf = originPart.CFrame
+			targetPosition = origin + (cf and cf.LookVector * maxRange or Vector3.new(0, 0, -maxRange))
+		end
+		
+		registerTracer(origin, targetPosition)
+	end
+end
+
+pcall(function()
+	if UserInputService and UserInputService.InputBegan then
+		UserInputService.InputBegan:Connect(function(input)
+			if input and input.UserInputType == Enum.UserInputType.MouseButton1 then
+				local char = LocalPlayer and LocalPlayer.Character
+				if char then
+					task.spawn(triggerTracer)
+				end
+			end
+		end)
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	renderTracers()
+	
+	local magLabel = getMagCountLabel()
+	if magLabel then
+		local rawText = magLabel.Text
+		if rawText then
+			local cleanText = rawText:gsub("%s+", "")
+			local currentAmmo = tonumber(cleanText)
+			
+			if currentAmmo then
+				if lastAmmoValue and currentAmmo < lastAmmoValue then
+					triggerTracer()
+				end
+				lastAmmoValue = currentAmmo
+			else
+				lastAmmoValue = nil
+			end
+		end
+	else
+		lastAmmoValue = nil
+	end
+end)
+
+local lastToolAddress = nil
+
+task.spawn(function()
+	while true do
+		local char = LocalPlayer.Character
+		if char then
+			local currentTool = nil
+			pcall(function()
+				currentTool = char:FindFirstChildWhichIsA("Tool")
+			end)
+
+			if currentTool then
+				local currentAddr = currentTool.Address
+				
+				if currentAddr ~= lastToolAddress then
+					lastToolAddress = currentAddr
+					
+					if UI.GetValue("auto_patch") then
+						task.wait(0.3)
+						pcall(RunMemoryPatch)
+					end
+				end
+			else
+				lastToolAddress = nil
+			end
+		end
+		task.wait(1.5)
+	end
+end)
+
+pcall(LoadConfig)
+pcall(RunMemoryPatch)
+
+print("patched, re-equip weapons to enable modifications")
