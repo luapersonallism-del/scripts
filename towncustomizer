@@ -34,35 +34,55 @@ local function MatchaWorldToScreen(pos)
 	return Vector3.zero, false
 end
 
+-- All modification switches default to false to prevent accidental changes
 local defaultValues = {
 	auto_patch = false,
+	recoil_v_on = false,
 	recoil_v = 0.01,
+	recoil_h_on = false,
 	recoil_h = 0.01,
+	muzzle_flip_on = false,
 	muzzle_flip = 0.01,
+	aim_speed_on = false,
 	aim_speed = 0.01,
+	sway_val_on = false,
 	sway_val = 0,
+	scatter_val_on = false,
 	scatter_val = 1500,
+	aim_scatter_mult_on = false,
 	aim_scatter_mult = 1,
+	waittime_val_on = false,
 	waittime_val = 0.01,
-	force_auto = true,
-	disable_pump = true,
-	fast_shotgun_reload = true,
-	piercing = true,
+	force_auto = false,
+	disable_pump = false,
+	fast_shotgun_reload = false,
+	piercing = false,
+	reload_speed_on = false,
 	reload_speed = 0.001,
+	pellet_count_on = false,
 	pellet_count = 30,
+	bullet_speed_on = false,
 	bullet_speed = 100000,
+	mult_head_on = false,
 	mult_head = 5,
+	mult_torso_on = false,
 	mult_torso = 5,
+	mult_leg_on = false,
 	mult_leg = 5,
 	weightless = false,
-	drawing_trails = true
+	bullet_color_on = false,
+	drawing_trails = false
 }
 
 local ids = {
-	"auto_patch", "recoil_v", "recoil_h", "muzzle_flip", "aim_speed", "sway_val",
-	"scatter_val", "aim_scatter_mult", "waittime_val", "force_auto", "disable_pump",
-	"fast_shotgun_reload", "piercing", "reload_speed", "pellet_count", "bullet_speed",
-	"mult_head", "mult_torso", "mult_leg", "weightless", "drawing_trails"
+	"auto_patch", "recoil_v_on", "recoil_v", "recoil_h_on", "recoil_h", 
+	"muzzle_flip_on", "muzzle_flip", "aim_speed_on", "aim_speed", "sway_val_on", "sway_val",
+	"scatter_val_on", "scatter_val", "aim_scatter_mult_on", "aim_scatter_mult", 
+	"waittime_val_on", "waittime_val", "force_auto", "disable_pump",
+	"fast_shotgun_reload", "piercing", "reload_speed_on", "reload_speed", 
+	"pellet_count_on", "pellet_count", "bullet_speed_on", "bullet_speed",
+	"mult_head_on", "mult_head", "mult_torso_on", "mult_torso", 
+	"mult_leg_on", "mult_leg", "weightless", "drawing_trails", "bullet_color_on", "bullet_color"
 }
 
 local function SaveConfig()
@@ -140,34 +160,48 @@ UI.AddTab("Customizer", function(tab)
 	end)
 
 	local recoilSec = tab:Section("Recoil & Handling", "Left")
+	recoilSec:Toggle("recoil_v_on", "Enable Vertical Recoil Mod", false)
 	recoilSec:SliderFloat("recoil_v", "Vertical Recoil", 0.0, 2.0, 0.01)
+	recoilSec:Toggle("recoil_h_on", "Enable Horizontal Recoil Mod", false)
 	recoilSec:SliderFloat("recoil_h", "Horizontal Recoil", 0.0, 2.0, 0.01)
+	recoilSec:Toggle("muzzle_flip_on", "Enable Muzzle Flip Mod", false)
 	recoilSec:SliderFloat("muzzle_flip", "Muzzle Flip (Shotguns)", 0.0, 1.0, 0.01)
+	recoilSec:Toggle("aim_speed_on", "Enable Aim Speed Mod", false)
 	recoilSec:SliderFloat("aim_speed", "Aim Speed (Transition Delay)", 0.01, 1.0, 0.01)
+	recoilSec:Toggle("sway_val_on", "Enable Sway Mod", false)
 	recoilSec:SliderFloat("sway_val", "Weapon/Aim Sway Intensity", 0.0, 5.0, 0.0)
 
 	local speedSec = tab:Section("Reload Delays", "Left")
+	speedSec:Toggle("reload_speed_on", "Enable Reload Speed Mod", false)
 	speedSec:SliderFloat("reload_speed", "Reload Speed (Seconds)", 0.001, 8.0, 0.001)
 
 	local accuracySec = tab:Section("Accuracy & Fire Settings", "Right")
+	accuracySec:Toggle("scatter_val_on", "Enable Accuracy Mod", false)
 	accuracySec:SliderInt("scatter_val", "Accuracy (Scatter Value)", 1, 1500, 1500)
+	accuracySec:Toggle("aim_scatter_mult_on", "Enable ADS Accuracy Mod", false)
 	accuracySec:SliderInt("aim_scatter_mult", "ADS Accuracy Multiplier", 1, 10, 1)
+	accuracySec:Toggle("waittime_val_on", "Enable Fire Rate Mod", false)
 	accuracySec:SliderFloat("waittime_val", "Fire Rate (Wait Time)", 0.01, 1.0, 0.01)
-	accuracySec:Toggle("force_auto", "Force Fully Automatic", true)
-	accuracySec:Toggle("disable_pump", "Disable Bolt / Pump Action", true)
-	accuracySec:Toggle("fast_shotgun_reload", "Mag-style Shotgun Reload (Instant)", true)
-	accuracySec:Toggle("piercing", "shoots through armor", true)
+	accuracySec:Toggle("force_auto", "Force Fully Automatic", false)
+	accuracySec:Toggle("disable_pump", "Disable Bolt / Pump Action", false)
+	accuracySec:Toggle("fast_shotgun_reload", "Mag-style Shotgun Reload (Instant)", false)
+	accuracySec:Toggle("piercing", "shoots through armor", false)
 
 	local bulletSec = tab:Section("Bullet Configuration", "Right")
+	bulletSec:Toggle("pellet_count_on", "Enable Shotgun Pellets Mod", false)
 	bulletSec:SliderInt("pellet_count", "Shotgun Pellets", 1, 50, 30)
+	bulletSec:Toggle("bullet_speed_on", "Enable Bullet Velocity Mod", false)
 	bulletSec:SliderInt("bullet_speed", "Bullet Velocity / Distance", 100, 100000, 100000)
-	bulletSec:Toggle("bullet_color_on", "Bullets & Trails Color", true)
+	bulletSec:Toggle("bullet_color_on", "Bullets & Trails Color", false)
 	bulletSec:ColorPicker("bullet_color", 1, 0, 0, 1)
-	bulletSec:Toggle("drawing_trails", "Client Bullet Tracers", true)
+	bulletSec:Toggle("drawing_trails", "Client Bullet Tracers", false)
 
 	local damageSec = tab:Section("Damage Multipliers", "Right")
+	damageSec:Toggle("mult_head_on", "Enable Headshot Multiplier Mod", false)
 	damageSec:SliderInt("mult_head", "Headshot Multiplier", 1, 50, 5)
+	damageSec:Toggle("mult_torso_on", "Enable Bodyshot Multiplier Mod", false)
 	damageSec:SliderInt("mult_torso", "Bodyshot Multiplier", 1, 50, 5)
+	damageSec:Toggle("mult_leg_on", "Enable Legshot Multiplier Mod", false)
 	damageSec:SliderInt("mult_leg", "Legshot Multiplier", 1, 50, 5)
 
 	local audioSec = tab:Section("Audio & Misc", "Right")
@@ -198,42 +232,6 @@ local function UpdateBulletColor(color3)
 end
 
 RunMemoryPatch = function()
-	local waitVal = UI.GetValue("waittime_val") or 0.01
-	local pelletsVal = UI.GetValue("pellet_count") or 30
-	local recoilV = UI.GetValue("recoil_v") or 0.01
-	local recoilH = UI.GetValue("recoil_h") or 0.01
-	local muzzleFlip = UI.GetValue("muzzle_flip") or 0.01
-	local aimSpeed = UI.GetValue("aim_speed") or 0.01
-	local swayVal = UI.GetValue("sway_val") or 0
-	
-	local scatterVal = UI.GetValue("scatter_val") or 1500
-	local aimScatter = UI.GetValue("aim_scatter_mult") or 1
-	local forceAuto = UI.GetValue("force_auto")
-	if forceAuto == nil then forceAuto = true end
-	local disableBolt = UI.GetValue("disable_pump")
-	if disableBolt == nil then disableBolt = true end
-	local fastShotgun = UI.GetValue("fast_shotgun_reload")
-	if fastShotgun == nil then fastShotgun = true end
-	local piercingVal = UI.GetValue("piercing")
-	if piercingVal == nil then piercingVal = true end
-	
-	local reloadSpeedVal = UI.GetValue("reload_speed") or 0.001
-	local bSpeed = UI.GetValue("bullet_speed") or 100000
-	
-	local currentColor = Color3.fromRGB(255, 0, 0)
-	pcall(function()
-		local col = UI.GetValue("bullet_color")
-		if typeof(col) == "Color3" then
-			currentColor = col
-		elseif type(col) == "table" then
-			currentColor = Color3.new(col[1] or col.r or 1, col[2] or col.g or 0, col[3] or col.b or 0)
-		end
-	end)
-	
-	local headMult = UI.GetValue("mult_head") or 5
-	local torsoMult = UI.GetValue("mult_torso") or 5
-	local legMult = UI.GetValue("mult_leg") or 5
-
 	local cache = getgc(keysToScan)
 	
 	local function patch(keyName, filterFn, newValue)
@@ -248,58 +246,124 @@ RunMemoryPatch = function()
 		end
 	end
 
-	patch("GunRecoil", function() return true end, recoilV)
-	patch("GunRecoilX", function() return true end, recoilH)
-	patch("MuzzleFlip", function() return true end, muzzleFlip)
-	patch("AimSpeed", function() return true end, aimSpeed)
-
-	patch("scatter", function() return true end, scatterVal)
-	patch("AimScatterMultiplyer", function() return true end, aimScatter)
-
-	patch("Sway", function() return true end, swayVal)
-	patch("AimSway", function() return true end, swayVal)
-	patch("CameraSway", function() return true end, swayVal)
-
-	patch("ReloadSpeed", function() return true end, reloadSpeedVal)
-	patch("ReloadSpeed2", function() return true end, reloadSpeedVal)
-
-	patch("BulletSpeed", function() return true end, bSpeed)
-	patch("BulletSpeedMin", function() return true end, bSpeed)
-	patch("waittime", function() return true end, waitVal)
-	
-	patch("auto", function() return true end, forceAuto)
-
-	patch("HeadMultiplier", function() return true end, headMult)
-	patch("TorsoMultiplier", function() return true end, torsoMult)
-	patch("LegMultiplier", function() return true end, legMult)
-
-	if currentColor ~= lastColor3 then
-		lastColor3 = currentColor
-		UpdateBulletColor(currentColor)
+	-- Every memory patch is now securely gated behind its respective enable toggle
+	if UI.GetValue("recoil_v_on") then
+		local recoilV = UI.GetValue("recoil_v") or 0.01
+		patch("GunRecoil", function() return true end, recoilV)
 	end
-	patch("BulletColor", function() return true end, bulletColorValue)
-	patch("BulletTrailColor", function() return true end, bulletColorValue)
 
-	patch("Projectiles", function(val) return type(val) == "number" and val > 1 end, pelletsVal)
-	
-	if disableBolt then
+	if UI.GetValue("recoil_h_on") then
+		local recoilH = UI.GetValue("recoil_h") or 0.01
+		patch("GunRecoilX", function() return true end, recoilH)
+	end
+
+	if UI.GetValue("muzzle_flip_on") then
+		local muzzleFlip = UI.GetValue("muzzle_flip") or 0.01
+		patch("MuzzleFlip", function() return true end, muzzleFlip)
+	end
+
+	if UI.GetValue("aim_speed_on") then
+		local aimSpeed = UI.GetValue("aim_speed") or 0.01
+		patch("AimSpeed", function() return true end, aimSpeed)
+	end
+
+	if UI.GetValue("sway_val_on") then
+		local swayVal = UI.GetValue("sway_val") or 0
+		patch("Sway", function() return true end, swayVal)
+		patch("AimSway", function() return true end, swayVal)
+		patch("CameraSway", function() return true end, swayVal)
+	end
+
+	if UI.GetValue("reload_speed_on") then
+		local reloadSpeedVal = UI.GetValue("reload_speed") or 0.001
+		patch("ReloadSpeed", function() return true end, reloadSpeedVal)
+		patch("ReloadSpeed2", function() return true end, reloadSpeedVal)
+	end
+
+	if UI.GetValue("scatter_val_on") then
+		local scatterVal = UI.GetValue("scatter_val") or 1500
+		patch("scatter", function() return true end, scatterVal)
+	end
+
+	if UI.GetValue("aim_scatter_mult_on") then
+		local aimScatter = UI.GetValue("aim_scatter_mult") or 1
+		patch("AimScatterMultiplyer", function() return true end, aimScatter)
+	end
+
+	if UI.GetValue("waittime_val_on") then
+		local waitVal = UI.GetValue("waittime_val") or 0.01
+		patch("waittime", function() return true end, waitVal)
+	end
+
+	if UI.GetValue("bullet_speed_on") then
+		local bSpeed = UI.GetValue("bullet_speed") or 100000
+		patch("BulletSpeed", function() return true end, bSpeed)
+		patch("BulletSpeedMin", function() return true end, bSpeed)
+	end
+
+	if UI.GetValue("mult_head_on") then
+		local headMult = UI.GetValue("mult_head") or 5
+		patch("HeadMultiplier", function() return true end, headMult)
+	end
+
+	if UI.GetValue("mult_torso_on") then
+		local torsoMult = UI.GetValue("mult_torso") or 5
+		patch("TorsoMultiplier", function() return true end, torsoMult)
+	end
+
+	if UI.GetValue("mult_leg_on") then
+		local legMult = UI.GetValue("mult_leg") or 5
+		patch("LegMultiplier", function() return true end, legMult)
+	end
+
+	if UI.GetValue("bullet_color_on") then
+		local currentColor = Color3.fromRGB(255, 0, 0)
+		pcall(function()
+			local col = UI.GetValue("bullet_color")
+			if typeof(col) == "Color3" then
+				currentColor = col
+			elseif type(col) == "table" then
+				currentColor = Color3.new(col[1] or col.r or 1, col[2] or col.g or 0, col[3] or col.b or 0)
+			end
+		end)
+		if currentColor ~= lastColor3 then
+			lastColor3 = currentColor
+			UpdateBulletColor(currentColor)
+		end
+		patch("BulletColor", function() return true end, bulletColorValue)
+		patch("BulletTrailColor", function() return true end, bulletColorValue)
+	end
+
+	if UI.GetValue("pellet_count_on") then
+		local pelletsVal = UI.GetValue("pellet_count") or 30
+		patch("Projectiles", function(val) return type(val) == "number" and val > 1 end, pelletsVal)
+	end
+
+	-- Master Toggles only apply patches when checked (ON)
+	if UI.GetValue("force_auto") then
+		patch("auto", function() return true end, true)
+	end
+
+	if UI.GetValue("disable_pump") then
 		patch("BoltAction", function() return true end, false)
 		patch("BoltOnEmpty", function() return true end, false)
 		patch("ChamberOnEmpty", function() return true end, false)
 		patch("BoltWhileAiming", function() return true end, false)
 	end
 
-	if fastShotgun then
+	if UI.GetValue("fast_shotgun_reload") then
 		patch("ShotgunReload", function() return true end, false)
 	end
 
-	patch("Piercing", function() return true end, piercingVal)
-	patch("Penetration", function(val)
-		if type(val) == "number" then
+	if UI.GetValue("piercing") then
+		patch("Piercing", function() return true end, true)
+		patch("Penetration", function(val)
+			if type(val) == "number" then
+				return true
+			end
 			return true
-		end
-		return true
-	end, piercingVal and 100 or 0)
+		end, 100)
+	end
 
 	pcall(applyWeightless)
 end
